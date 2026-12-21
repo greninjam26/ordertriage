@@ -81,7 +81,12 @@ Each user belongs to one company, called a tenant. Roles apply only within that 
 | View the audit log                   |          |          |   ✓   |
 | Manage the tenant's users            |          |          |   ✓   |
 
-Users cannot approve their own requests, even if they hold more than one role.
+### Rules
+
+- Users cannot approve or execute their own requests, even if they hold more than one role.
+- Any other Approver in the same tenant can approve and execute a request.
+- The person who created a pending request can cancel it.
+- The AI agent acts with the permissions of the person asking. It cannot do anything that person could not do.
 
 ## 4. Requirements
 
@@ -94,20 +99,21 @@ Users cannot approve their own requests, even if they hold more than one role.
 | R3  | Users can search, filter and view orders and inventory          | Must     |
 | R4  | The agent answers questions using order, inventory and SOP data | Must     |
 | R5  | Answers cite the SOPs they rely on                              | Must     |
-| R6  | The agent says so when it does not have enough evidence         | Must     |
+| R6  | The agent says so when evidence is missing or SOPs conflict     | Must     |
 | R7  | The agent can request approval for a recommended fix            | Must     |
 | R8  | Approvers can approve, reject and execute requests              | Must     |
 | R9  | Each approved request takes effect at most once                 | Must     |
 | R10 | Business changes are recorded in an audit log                   | Must     |
-| R11 | The full system starts with Docker Compose                      | Must     |
-| R12 | Batch order analysis runs in the background                     | Should   |
-| R13 | AI quality is measured with a repeatable test set               | Should   |
-| R14 | AI calls are traced, including latency, token use and errors    | Should   |
-| R15 | Admins can view the audit log in the app                        | Should   |
-| R16 | Users can view their past AI conversations                      | Should   |
-| R17 | Admins can manage users in the app                              | Could    |
-| R18 | Admins can upload SOPs in the app                               | Could    |
-| R19 | Frequent lookups are cached and API requests are rate limited   | Could    |
+| R11 | Orders and approvals keep working when the AI service is down   | Must     |
+| R12 | The full system starts with Docker Compose                      | Must     |
+| R13 | Batch order analysis runs in the background                     | Should   |
+| R14 | AI quality is measured with a repeatable test set               | Should   |
+| R15 | AI calls are traced, including latency, token use and errors    | Should   |
+| R16 | Admins can view the audit log in the app                        | Should   |
+| R17 | Users can view their past AI conversations                      | Should   |
+| R18 | Admins can manage users in the app                              | Could    |
+| R19 | Admins can upload SOPs in the app                               | Could    |
+| R20 | Frequent lookups are cached and API requests are rate limited   | Could    |
 
 ## 5. Architecture
 
@@ -179,7 +185,25 @@ flowchart TB
 
 ## 6. Business rules
 
+### Data model
+
+| Area                   | Tables                                                                      |
+| ---------------------- | --------------------------------------------------------------------------- |
+| Tenants and users      | `tenants`, `users`, `roles`, `user_roles`                                   |
+| Orders                 | `customers`, `products`, `orders`, `order_items`                            |
+| Inventory              | `inventory`                                                                 |
+| Approvals and auditing | `approval_requests`, `audit_logs`                                           |
+| Background jobs        | `analysis_tasks`                                                            |
+| AI (separate schema)   | `knowledge_documents`, `document_chunks`, `ai_conversations`, `ai_messages` |
+
+- Every tenant-owned table has a `tenant_id`. SOPs with no tenant are shared by all tenants.
+- Inventory is tracked per product and warehouse, as stock on hand and stock reserved for orders.
+- Orders record their `source` and `external_order_id`, so orders from another system can be imported later without duplicates.
+- SOPs are either active or archived. Search uses only active SOPs.
+
 ### Order statuses
+
+Orders move through their normal statuses in the sample data. OrderTriage changes an order only through one of the [supported actions](#supported-actions), after approval.
 
 ```mermaid
 stateDiagram-v2
@@ -200,6 +224,8 @@ stateDiagram-v2
 ```
 
 ### Approval statuses
+
+A request expires if it is not approved or executed within a set time.
 
 ```mermaid
 stateDiagram-v2
@@ -236,6 +262,28 @@ Cancelling an order does not issue a refund.
 3. The claim, business change, final status and audit entry are saved in one transaction.
 4. If anything fails, the whole transaction is rolled back. The failure is then recorded separately.
 
+### Audit log
+
+The audit log records who did what, when, in which tenant and with what result. It covers:
+
+- Sign-ins and failed sign-ins
+- Approval requests being created, approved, rejected, cancelled or expired
+- Executions, whether they succeed or fail
+- Changes to orders and inventory
+- Changes to users and roles
+
+Audit entries cannot be edited or deleted through the app.
+
+### Sample data
+
+The project uses two fictional companies: a trading card store and a sneaker shop. The data includes:
+
+- Orders delayed by low stock, missing payment and a hold
+- An order with a missing inventory record
+- Two SOPs that conflict
+- A problem that no SOP covers
+- The same order number in both companies, to test tenant separation
+
 ## 7. Security
 
 | Risk                                  | Protection                                                                                      |
@@ -247,6 +295,7 @@ Cancelling an order does not issue a refund.
 | Misuse of internal APIs               | Service credentials, plus the user's token when acting for a user                               |
 | Leaked passwords                      | Passwords are stored as BCrypt hashes                                                           |
 | Leaked keys                           | Secrets stay out of the repository, with GitHub secret scanning enabled                         |
+| Sensitive data sent to an AI provider | Only fictional sample data is used, and the model provider can be replaced                      |
 
 ## 8. Milestones
 
@@ -260,7 +309,7 @@ Cancelling an order does not issue a refund.
 ### M1: Business backend
 
 - [ ] Spring Boot project, PostgreSQL and database migrations
-- [ ] Sample data for two fictional companies
+- [ ] [Sample data](#sample-data) for two fictional companies
 - [ ] Order and inventory APIs with search, filters and pagination
 - [ ] Login, roles and tenant separation
 - [ ] Order status rules and audit logging
@@ -345,4 +394,5 @@ Any Should item that is not finished will be listed as future work.
 | ------------------------------ | --------------------------- |
 | AI model provider              | Start of M2                 |
 | Embedding model for SOP search | Before the first SOP import |
+| How long approvals stay valid  | Start of M3                 |
 | Project licence                | Before v1.0.0               |
