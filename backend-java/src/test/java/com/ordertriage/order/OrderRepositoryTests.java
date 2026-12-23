@@ -11,6 +11,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ordertriage.TestcontainersConfiguration;
+import com.ordertriage.inventory.Inventory;
+import com.ordertriage.inventory.InventoryRepository;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -19,6 +21,12 @@ class OrderRepositoryTests {
 
     @Autowired
     private OrderRepository orders;
+
+    @Autowired
+    private OrderItemRepository orderItems;
+
+    @Autowired
+    private InventoryRepository inventory;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -42,6 +50,21 @@ class OrderRepositoryTests {
                     (tenant_id, customer_id, source, external_order_id, status, placed_at)
                 VALUES (?, ?, 'DEMO', '1001', 'PAID', now()) RETURNING id
                 """, cardStoreId, customerId);
+
+        Long productId = insert("""
+                INSERT INTO business.products (tenant_id, sku, name)
+                VALUES (?, 'BOX-1', 'Booster Box') RETURNING id
+                """, cardStoreId);
+
+        insert("""
+                INSERT INTO business.inventory (tenant_id, product_id, warehouse, on_hand, reserved)
+                VALUES (?, ?, 'Toronto', 5, 4) RETURNING id
+                """, cardStoreId, productId);
+
+        insert("""
+                INSERT INTO business.order_items (tenant_id, order_id, product_id, quantity, unit_price)
+                VALUES (?, ?, ?, 3, 120.00) RETURNING id
+                """, cardStoreId, orderId, productId);
     }
 
     @Test
@@ -50,11 +73,22 @@ class OrderRepositoryTests {
 
         assertThat(order.getExternalOrderId()).isEqualTo("1001");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        assertThat(order.getCustomer().getName()).isEqualTo("Leo");
     }
 
     @Test
     void doesNotFindAnotherTenantsOrder() {
         assertThat(orders.findByTenantIdAndId(sneakerShopId, orderId)).isEmpty();
+    }
+
+    @Test
+    void showsWhenAnOrderNeedsMoreStockThanIsFree() {
+        OrderItem item = orderItems.findByTenantIdAndOrderId(cardStoreId, orderId).getFirst();
+        Inventory stock = inventory.findByTenantIdAndProductId(cardStoreId, item.getProduct().getId()).getFirst();
+
+        assertThat(item.getProduct().getName()).isEqualTo("Booster Box");
+        assertThat(item.getQuantity()).isEqualTo(3);
+        assertThat(stock.getFree()).isEqualTo(1);
     }
 
     private Long insert(String sql, Object... values) {
