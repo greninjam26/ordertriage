@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,9 @@ class OrderApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void listsOnlyThisStoresOrders() throws Exception {
@@ -53,5 +57,38 @@ class OrderApiTests {
     void rejectsInvalidFilters() throws Exception {
         mvc.perform(get("/api/orders").param("status", "LOST")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/orders").param("size", "1000")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void showsAnOrderWithItsItems() throws Exception {
+        mvc.perform(get("/api/orders/" + orderId("Card Store", "1001")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderNumber").value("1001"))
+                .andExpect(jsonPath("$.items[0].productName").value("Booster Box"));
+    }
+
+    @Test
+    void returns404ForAMissingOrder() throws Exception {
+        mvc.perform(get("/api/orders/999999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Order 999999 was not found"));
+    }
+
+    @Test
+    void returns404ForAnotherStoresOrder() throws Exception {
+        Long id = orderId("Sneaker Shop", "1001");
+
+        mvc.perform(get("/api/orders/" + id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Order " + id + " was not found"));
+    }
+
+    private Long orderId(String store, String orderNumber) {
+        return jdbc.queryForObject("""
+                SELECT o.id
+                FROM business.orders o
+                JOIN business.tenants t ON t.id = o.tenant_id
+                WHERE t.name = ? AND o.external_order_id = ?
+                """, Long.class, store, orderNumber);
     }
 }
