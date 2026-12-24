@@ -91,4 +91,28 @@ class OrderApiTests {
                 WHERE t.name = ? AND o.external_order_id = ?
                 """, Long.class, store, orderNumber);
     }
+
+    @Test
+    void showsStockForAnOrder() throws Exception {
+        mvc.perform(get("/api/orders/" + orderId("Card Store", "1001") + "/inventory"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].needed").value(3))
+                .andExpect(jsonPath("$[0].warehouses[0].free").value(1));
+    }
+
+    @Test
+    void showsNoWarehousesWhenTheInventoryRecordIsMissing() throws Exception {
+        mvc.perform(get("/api/orders/" + orderId("Card Store", "1004") + "/inventory"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].warehouses.length()").value(0));
+    }
+
+    @Test
+    void hidesStockForAnotherStoresOrder() throws Exception {
+        Long id = orderId("Sneaker Shop", "1001");
+
+        mvc.perform(get("/api/orders/" + id + "/inventory"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Order " + id + " was not found"));
+    }
 }

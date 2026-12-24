@@ -1,5 +1,7 @@
 package com.ordertriage.order;
 
+import java.util.List;
+
 import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,4 +35,10 @@ public class OrderController {
     public OrderDetails get(@PathVariable Long id) {
         return orderService.get(id);
     }
+
+    @GetMapping("/{id}/inventory")
+    public List<ItemStock> getStock(@PathVariable Long id) {
+        return orderService.getStock(id);
+    }
+
 }
