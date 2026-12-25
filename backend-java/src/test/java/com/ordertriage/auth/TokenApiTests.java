@@ -101,6 +101,7 @@ class TokenApiTests {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(JwtConfig.ISSUER)
                 .subject("1")
+                .claim("tenant_id", 1L)
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
                 .build();
