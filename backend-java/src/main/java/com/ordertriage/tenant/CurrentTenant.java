@@ -1,22 +1,25 @@
 package com.ordertriage.tenant;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
-// Temporary: the tenant will come from the login once that exists.
 @Component
 public class CurrentTenant {
 
-    private final JdbcTemplate jdbc;
-    private final String tenantName;
-
-    public CurrentTenant(JdbcTemplate jdbc, @Value("${ordertriage.temporary-tenant}") String tenantName) {
-        this.jdbc = jdbc;
-        this.tenantName = tenantName;
-    }
-
     public Long id() {
-        return jdbc.queryForObject("SELECT id FROM business.tenants WHERE name = ?", Long.class, tenantName);
+        Authentication login = SecurityContextHolder.getContext().getAuthentication();
+
+        if (login instanceof JwtAuthenticationToken token) {
+            Long tenantId = token.getToken().getClaim("tenant_id");
+            if (tenantId != null) {
+                return tenantId;
+            }
+        }
+
+        // Stop here rather than guess, so a mistake can never show another store's
+        // data.
+        throw new IllegalStateException("The login has no tenant");
     }
 }

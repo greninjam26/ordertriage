@@ -4,25 +4,31 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ordertriage.TestcontainersConfiguration;
+import com.ordertriage.auth.AppUserRepository;
+import com.ordertriage.auth.TokenService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @Transactional
-@WithMockUser
-@Sql("file:../database/sample-data.sql")
+@Sql({ "file:../database/sample-data.sql", "file:../database/sample-users.sql" })
 class OrderApiTests {
 
     @Autowired
@@ -30,6 +36,21 @@ class OrderApiTests {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private AppUserRepository users;
+
+    @Autowired
+    private TokenService tokens;
+
+    @Autowired
+    private JwtDecoder decoder;
+
+    @BeforeEach
+    void logInAsOlivia() {
+        String token = tokens.create(users.findByEmail("olivia@cards.example").orElseThrow());
+        TestSecurityContextHolder.setAuthentication(new JwtAuthenticationToken(decoder.decode(token), List.of()));
+    }
 
     @Test
     void listsOnlyThisStoresOrders() throws Exception {
