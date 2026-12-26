@@ -308,10 +308,10 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 
 ### M1: Business backend
 
-- [ ] Spring Boot project, PostgreSQL and database migrations
-- [ ] [Sample data](#sample-data) for two fictional companies
-- [ ] Order and inventory APIs with search, filters and pagination
-- [ ] Login, roles and tenant separation
+- [x] Spring Boot project, PostgreSQL and database migrations
+- [x] [Sample data](#sample-data) for two fictional companies
+- [x] Order and inventory APIs with search, filters and pagination
+- [x] Login, roles and tenant separation
 - [ ] Order status rules and audit logging
 - [ ] Automated tests in GitHub Actions and API documentation
 
