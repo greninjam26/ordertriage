@@ -4,9 +4,9 @@
 
 OrderTriage is a multi-tenant web app for operations teams. An AI agent investigates delayed orders using live order and inventory data and the company's procedures, then recommends a fix. A person approves every change, and the backend checks it again before carrying it out.
 
-> **Status:** In planning. Development starts December 21, 2026, and v1.0.0 is planned for April 2027.
+> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The AI agent is next, and v1.0.0 is planned for April 2027.
 
-## How it works
+## How it will work
 
 1. An operator asks a question, such as _"Why hasn't order ORD-10025 shipped?"_
 2. The agent looks up the order and its inventory.
@@ -16,14 +16,20 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 6. An approver reviews the request.
 7. Once it's approved, the backend re-checks it, applies the fix and records it in the audit log.
 
+## What works now
+
+- Sign in with a password and a short-lived token
+- Search orders by status, order number or customer
+- See the items in an order and the stock in each warehouse
+- Each store sees only its own data
+- Only admins can see their store's users and audit log
+- Sign-ins and failed sign-ins are recorded in the audit log
+
 ## Planned features
 
-- Order and inventory search for operations staff
 - AI answers based on live data, with cited SOPs
 - Human approval for every change to business data
 - Fixes that take effect only once, even if executed twice
-- Separate data for each company
-- Role-based access for operators, approvers and admins
 - An audit log of business changes
 
 ## Architecture
@@ -42,5 +48,61 @@ The Java backend owns all business data and rules. The Python AI service can rea
 ## Documentation
 
 - [Project plan](docs/PROJECT_PLAN.md): scope, requirements, architecture, business rules and milestones
+- [Database](docs/DATABASE.md): tables and how they are connected
 
-Setup instructions will be added once the first service is ready.
+## Run it locally
+
+You need Java 21, Docker and OpenSSL. These commands are for macOS and Linux.
+
+**1. Create your settings file**
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, change `POSTGRES_PASSWORD`. Then create a key for signing login tokens and paste it after `JWT_PRIVATE_KEY=`:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | grep -v -- '-----' | tr -d '\n'
+```
+
+**2. Start the database**
+
+```bash
+docker compose up -d --wait
+```
+
+**3. Start the backend**, which also creates the tables
+
+```bash
+cd backend-java
+./mvnw spring-boot:run
+```
+
+**4. Load the sample data** once, from the main folder in a second terminal
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/sample-data.sql
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/sample-users.sql
+```
+
+**5. Try it** at <http://localhost:8080/swagger-ui.html>
+
+Sign in with `POST /api/auth/login`, then paste the token into **Authorize**. Every demo user's password is `123`:
+
+| Email                   | Store        | Role     |
+| ----------------------- | ------------ | -------- |
+| `olivia@cards.example`  | Card Store   | Operator |
+| `alex@cards.example`    | Card Store   | Approver |
+| `ada@cards.example`     | Card Store   | Admin    |
+| `omar@sneakers.example` | Sneaker Shop | Operator |
+| `anna@sneakers.example` | Sneaker Shop | Approver |
+
+## Run the tests
+
+Docker must be running. The tests create their own database, so they don't touch your local data.
+
+```bash
+cd backend-java
+./mvnw test
+```
