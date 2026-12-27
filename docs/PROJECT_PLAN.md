@@ -312,7 +312,7 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 - [x] [Sample data](#sample-data) for two fictional companies
 - [x] Order and inventory APIs with search, filters and pagination
 - [x] Login, roles and tenant separation
-- [ ] Order status rules and audit logging
+- [x] Order status rules and audit logging
 - [ ] Automated tests in GitHub Actions and API documentation
 
 **Done when:** users can log in and view only their own tenant's orders, and automated tests confirm it.
