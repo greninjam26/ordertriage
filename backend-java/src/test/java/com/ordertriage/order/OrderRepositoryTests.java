@@ -1,6 +1,7 @@
 package com.ordertriage.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,33 @@ class OrderRepositoryTests {
         assertThat(item.getProduct().getName()).isEqualTo("Booster Box");
         assertThat(item.getQuantity()).isEqualTo(3);
         assertThat(stock.getFree()).isEqualTo(1);
+    }
+
+    @Test
+    void savesAnAllowedStatusChange() {
+        jdbc.update("UPDATE business.orders SET status = 'ON_HOLD', hold_reason = 'Check address' WHERE id = ?",
+                orderId);
+        Order order = orders.findByTenantIdAndId(cardStoreId, orderId).orElseThrow();
+
+        order.changeStatus(OrderStatus.PROCESSING);
+        orders.flush();
+
+        assertThat(savedValue("status")).isEqualTo("PROCESSING");
+        assertThat(savedValue("hold_reason")).isNull();
+    }
+
+    @Test
+    void rejectsAnInvalidStatusChange() {
+        Order order = orders.findByTenantIdAndId(cardStoreId, orderId).orElseThrow();
+
+        assertThatThrownBy(() -> order.changeStatus(OrderStatus.SHIPPED))
+                .isInstanceOf(InvalidStatusChangeException.class)
+                .hasMessage("An order cannot change from PAID to SHIPPED");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+    }
+
+    private String savedValue(String column) {
+        return jdbc.queryForObject("SELECT " + column + " FROM business.orders WHERE id = ?", String.class, orderId);
     }
 
     private Long insert(String sql, Object... values) {
