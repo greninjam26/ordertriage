@@ -13,6 +13,7 @@ erDiagram
     orders ||--o{ order_items : contains
     products ||--o{ order_items : "ordered as"
     products ||--o{ inventory : "stocked as"
+    users ||--o{ audit_logs : "recorded for"
 
     orders {
         bigint id PK
@@ -37,6 +38,14 @@ erDiagram
         text warehouse
         int on_hand
         int reserved
+    }
+    audit_logs {
+        bigint id PK
+        bigint tenant_id FK
+        bigint user_id FK
+        text action
+        boolean success
+        timestamptz created_at
     }
 ```
 
