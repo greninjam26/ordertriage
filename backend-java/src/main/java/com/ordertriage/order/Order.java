@@ -72,4 +72,15 @@ public class Order {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public void changeStatus(OrderStatus next) {
+        if (!status.canChangeTo(next)) {
+            throw new InvalidStatusChangeException(status, next);
+        }
+
+        status = next;
+        // The old reason no longer applies once the order leaves ON_HOLD.
+        holdReason = null;
+        updatedAt = Instant.now();
+    }
 }
