@@ -4,7 +4,7 @@
 
 OrderTriage is a multi-tenant web app for operations teams. An AI agent investigates delayed orders using live order and inventory data and the company's procedures, then recommends a fix. A person approves every change, and the backend checks it again before carrying it out.
 
-> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The AI agent is next, and v1.0.0 is planned for April 2027.
+> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service has started and can check who is signed in, but it doesn't answer questions yet. v1.0.0 is planned for April 2027.
 
 ## How it will work
 
@@ -24,6 +24,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 - Each store sees only its own data
 - Only admins can see their store's users and audit log
 - Sign-ins and failed sign-ins are recorded in the audit log
+- The AI service accepts the backend's login tokens and rejects invalid ones
 
 ## Planned features
 
@@ -45,6 +46,8 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 
 The Java backend owns all business data and rules. The Python AI service can read data through the backend's API, but it can't change orders or inventory.
 
+The backend signs login tokens with a private key. The AI service has only the public key, so it can check tokens but can't create them.
+
 ## Documentation
 
 - [Project plan](docs/PROJECT_PLAN.md): scope, requirements, architecture, business rules and milestones
@@ -52,7 +55,7 @@ The Java backend owns all business data and rules. The Python AI service can rea
 
 ## Run it locally
 
-You need Java 21, Docker and OpenSSL. These commands are for macOS and Linux.
+You need Java 21, Docker, OpenSSL and [uv](https://docs.astral.sh/uv/), which installs Python for you. These commands are for macOS and Linux.
 
 **1. Create your settings file**
 
@@ -86,7 +89,7 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < database/sample-users.sql
 ```
 
-**5. Try it** at <http://localhost:8080/swagger-ui.html>
+**5. Try the backend** at <http://localhost:8080/swagger-ui.html>
 
 Sign in with `POST /api/auth/login`, then paste the token into **Authorize**. Every demo user's password is `123`:
 
@@ -98,11 +101,35 @@ Sign in with `POST /api/auth/login`, then paste the token into **Authorize**. Ev
 | `omar@sneakers.example` | Sneaker Shop | Operator |
 | `anna@sneakers.example` | Sneaker Shop | Approver |
 
-## Run the tests
-
-Docker must be running. The tests create their own database, so they don't touch your local data.
+**6. Create the AI service's settings file**, from the main folder
 
 ```bash
-cd backend-java
-./mvnw test
+grep '^JWT_PRIVATE_KEY=' .env | cut -d= -f2- | base64 -d | openssl pkey -inform DER -pubout | grep -v -- '-----' | tr -d '\n' | sed 's/^/JWT_PUBLIC_KEY=/' > ai-python/.env
+```
+
+This works out the public key from your private key. If you change the private key, run it again.
+
+**7. Start the AI service**
+
+```bash
+cd ai-python
+uv run uvicorn app.main:app --reload --port 8000
+```
+
+Open <http://localhost:8000/docs>, paste the token from step 5 into **Authorize** and run `GET /ai/me` to see who is signed in.
+
+## Run the tests
+
+Run each command from the main folder.
+
+**Backend:** Docker must be running. The tests create their own database, so they don't touch your local data.
+
+```bash
+(cd backend-java && ./mvnw test)
+```
+
+**AI service:** the tests create their own keys, so they don't need a settings file.
+
+```bash
+(cd ai-python && uv run pytest)
 ```

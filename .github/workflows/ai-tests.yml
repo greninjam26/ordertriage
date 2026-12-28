@@ -1,0 +1,24 @@
+name: AI service tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The tests only need to read the code.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Run the tests
+        working-directory: ai-python
+        # --locked fails if uv.lock is out of date.
+        run: uv run --locked pytest
