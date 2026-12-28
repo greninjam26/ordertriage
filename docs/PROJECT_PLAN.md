@@ -114,6 +114,7 @@ Each user belongs to one company, called a tenant. Roles apply only within that 
 | R18 | Admins can manage users in the app                              | Could    |
 | R19 | Admins can upload SOPs in the app                               | Could    |
 | R20 | Frequent lookups are cached and API requests are rate limited   | Could    |
+| R21 | Users can see fulfillment and stock shortage rates              | Could    |
 
 ## 5. Architecture
 
@@ -183,6 +184,17 @@ flowchart TB
 | `search_sop`              | Search the tenant's SOPs                     | No                     |
 | `create_approval_request` | Ask the Java API to create a pending request | Creates a request only |
 
+### Agent limits
+
+The model only asks for a tool. The AI service decides whether to run it, using these limits:
+
+- **Allowed tools only:** the agent can use the tools listed above and nothing else.
+- **Checked inputs and outputs:** every tool has a fixed schema, and data that doesn't match it is rejected.
+- **Step limit:** the agent stops after a set number of steps, so it can't loop forever.
+- **Timeouts:** a slow tool or model call is stopped.
+- **Error handling:** when a tool fails, the agent says what it couldn't check instead of guessing.
+- **Trace:** each tool call is recorded with its result, time taken and any error.
+
 ## 6. Business rules
 
 ### Data model
@@ -222,6 +234,17 @@ stateDiagram-v2
     DELIVERED --> [*]
     CANCELLED --> [*]
 ```
+
+### Business metrics
+
+These follow once the main flow works. The Java backend calculates the numbers, and the AI only explains them.
+
+| Metric              | Calculation                                                                                                 |
+| ------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Fulfillment rate    | `SHIPPED` and `DELIVERED` orders, divided by all orders except `CREATED` and `CANCELLED`                    |
+| Stock shortage rate | Open orders with an unreserved item that no warehouse has enough free stock for, divided by all open orders |
+
+Open orders are `PAID`, `PROCESSING` or `ON_HOLD`. On-time delivery isn't included, because orders don't store promised or actual delivery dates.
 
 ### Approval statuses
 
@@ -324,13 +347,14 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 - [ ] SOP import and search, filtered by tenant
 - [ ] Citations, and clear responses when evidence is missing
 - [ ] Order and inventory lookups through the Java API
-- [ ] First version of the AI test set
+- [ ] First version of the AI test set, with 20 questions
 
 **Done when:** the service answers a question about a sample order using its live data and the correct SOP.
 
 ### M3: Approval workflow
 
-- [ ] LangGraph agent with its four tools
+- [ ] LangGraph agent with its four tools and [limits](#agent-limits)
+- [ ] 5 to 10 agent questions added to the AI test set
 - [ ] Approval APIs and status rules
 - [ ] Safe execution of `RELEASE_HOLD` and `CANCEL_ORDER`
 - [ ] Basic frontend for orders, chat and approvals
@@ -350,17 +374,19 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 
 ## 9. Testing
 
-| Type              | Covers                                                         |
-| ----------------- | -------------------------------------------------------------- |
-| **Unit**          | Status changes, business rules and agent routing               |
-| **Integration**   | APIs and queries against a real PostgreSQL database            |
-| **Security**      | Tenant separation, roles, invalid tokens and prompt injection  |
-| **Concurrency**   | Simultaneous execution of the same approval                    |
-| **Failure**       | AI service outages, model timeouts and crashed background jobs |
-| **AI evaluation** | Correct tool use, SOP retrieval, citations and refusals        |
-| **End to end**    | The main flow from question to audit log                       |
+| Type              | Covers                                                          |
+| ----------------- | --------------------------------------------------------------- |
+| **Unit**          | Status changes, business rules and agent routing                |
+| **Integration**   | APIs and queries against a real PostgreSQL database             |
+| **Security**      | Tenant separation, roles, invalid tokens and prompt injection   |
+| **Concurrency**   | Simultaneous execution of the same approval                     |
+| **Failure**       | AI service outages, model timeouts and crashed background jobs  |
+| **AI evaluation** | Tool use, SOP search, citations, multi-step questions, refusals |
+| **End to end**    | The main flow from question to audit log                        |
 
 Unit and integration tests run on every pull request. AI evaluation runs separately, because it depends on an external model and results can vary.
+
+The AI test set runs again after every important change to the prompts, model, search or tools. Each run saves the share of correct answers, citations and tool calls, plus response time and token use, so versions can be compared.
 
 ## 10. Risks
 
