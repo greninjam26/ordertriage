@@ -319,7 +319,7 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 
 ### M2: AI service
 
-- [ ] FastAPI service with token verification
+- [x] FastAPI service with token verification
 - [ ] Model access with timeouts, retries and structured output
 - [ ] SOP import and search, filtered by tenant
 - [ ] Citations, and clear responses when evidence is missing
