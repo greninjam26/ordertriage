@@ -4,7 +4,7 @@
 
 OrderTriage is a multi-tenant web app for operations teams. An AI agent investigates delayed orders using live order and inventory data and the company's procedures, then recommends a fix. A person approves every change, and the backend checks it again before carrying it out.
 
-> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service has started and can check who is signed in, but it doesn't answer questions yet. v1.0.0 is planned for April 2027.
+> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service can send questions to an AI model, but it can't see orders or company procedures yet. v1.0.0 is planned for April 2027.
 
 ## How it will work
 
@@ -25,6 +25,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 - Only admins can see their store's users and audit log
 - Sign-ins and failed sign-ins are recorded in the audit log
 - The AI service accepts the backend's login tokens and rejects invalid ones
+- Ask an AI model a question, with a timeout, retries and a checked answer format
 
 ## Planned features
 
@@ -40,6 +41,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 | Frontend         | React, TypeScript, Vite, Tailwind CSS   |
 | Business backend | Java 21, Spring Boot 4, Spring Security |
 | AI service       | Python, FastAPI, LangGraph              |
+| AI model         | Gemini, or Ollama on your own computer  |
 | Data             | PostgreSQL with pgvector                |
 | Background jobs  | RabbitMQ                                |
 | Delivery         | Docker Compose, GitHub Actions          |
@@ -104,10 +106,30 @@ Sign in with `POST /api/auth/login`, then paste the token into **Authorize**. Ev
 **6. Create the AI service's settings file**, from the main folder
 
 ```bash
-grep '^JWT_PRIVATE_KEY=' .env | cut -d= -f2- | base64 -d | openssl pkey -inform DER -pubout | grep -v -- '-----' | tr -d '\n' | sed 's/^/JWT_PUBLIC_KEY=/' > ai-python/.env
+cp ai-python/.env.example ai-python/.env
 ```
 
-This works out the public key from your private key. If you change the private key, run it again.
+Work out the public key from your private key, and paste it after `JWT_PUBLIC_KEY=`. If you change the private key, do this again:
+
+```bash
+grep '^JWT_PRIVATE_KEY=' .env | cut -d= -f2- | base64 -d | openssl pkey -inform DER -pubout | grep -v -- '-----' | tr -d '\n'
+```
+
+Then create a free key in [Google AI Studio](https://aistudio.google.com/apikey) and paste it after `LLM_API_KEY=`. You don't need to turn on billing. Google may use what you send on the free tier to improve its products, so only use made-up data.
+
+<details>
+<summary>Use a local Ollama model instead</summary>
+
+This needs no key and works offline. Install [Ollama](https://ollama.com), run `ollama pull qwen2.5:7b`, and use these settings in `ai-python/.env`:
+
+```text
+LLM_API_KEY=ollama
+LLM_BASE_URL=http://localhost:11434/v1/
+LLM_MODEL=qwen2.5:7b
+LLM_TIMEOUT_SECONDS=90
+```
+
+</details>
 
 **7. Start the AI service**
 
@@ -116,7 +138,7 @@ cd ai-python
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Open <http://localhost:8000/docs>, paste the token from step 5 into **Authorize** and run `GET /ai/me` to see who is signed in.
+Open <http://localhost:8000/docs>, paste the token from step 5 into **Authorize** and ask something with `POST /ai/chat`. `GET /ai/me` shows who is signed in.
 
 ## Run the tests
 
@@ -128,7 +150,7 @@ Run each command from the main folder.
 (cd backend-java && ./mvnw test)
 ```
 
-**AI service:** the tests create their own keys, so they don't need a settings file.
+**AI service:** the tests create their own keys and use a fake model, so they're free and don't need a settings file.
 
 ```bash
 (cd ai-python && uv run pytest)

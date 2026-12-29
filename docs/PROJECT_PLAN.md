@@ -160,6 +160,7 @@ flowchart TB
 | Frontend           | React, TypeScript, Vite, TanStack Query, Tailwind CSS, shadcn/ui |
 | Backend            | Java 21, Spring Boot 4, Spring Security, Spring Data JPA, Flyway |
 | AI service         | Python, FastAPI, Pydantic, LangGraph                             |
+| AI model           | Gemini, with Ollama as a local backup                            |
 | Data and messaging | PostgreSQL, pgvector, RabbitMQ                                   |
 | AI tracing         | Langfuse                                                         |
 | Testing            | JUnit, Mockito, Testcontainers, Pytest                           |
@@ -343,7 +344,7 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 ### M2: AI service
 
 - [x] FastAPI service with token verification
-- [ ] Model access with timeouts, retries and structured output
+- [x] Model access with timeouts, retries and structured output
 - [ ] SOP import and search, filtered by tenant
 - [ ] Citations, and clear responses when evidence is missing
 - [ ] Order and inventory lookups through the Java API
@@ -418,7 +419,6 @@ Any Should item that is not finished will be listed as future work.
 
 | Decision                       | Needed by                   |
 | ------------------------------ | --------------------------- |
-| AI model provider              | Start of M2                 |
 | Embedding model for SOP search | Before the first SOP import |
 | How long approvals stay valid  | Start of M3                 |
 | Project licence                | Before v1.0.0               |

@@ -22,7 +22,9 @@ def use_test_key():
     public_key = PRIVATE_KEY.public_key().public_bytes(
         Encoding.DER, PublicFormat.SubjectPublicKeyInfo
     )
-    settings = Settings(jwt_public_key=base64.b64encode(public_key).decode())
+    settings = Settings(
+        jwt_public_key=base64.b64encode(public_key).decode(), llm_api_key="test"
+    )
     app.dependency_overrides[get_settings] = lambda: settings
     yield
     app.dependency_overrides.clear()
