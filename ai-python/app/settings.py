@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.5-flash-lite"
     llm_timeout_seconds: float = 20
 
+    # Optional: without these keys, nothing is sent to Langfuse.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+    langfuse_base_url: str = "https://us.cloud.langfuse.com"
+
 
 # Reads .env once instead of on every request.
 @lru_cache
