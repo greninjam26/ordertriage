@@ -1,7 +1,8 @@
 import logging
 from functools import lru_cache
 
-from openai import OpenAI, OpenAIError
+from langfuse.openai import OpenAI
+from openai import OpenAIError
 from pydantic import BaseModel, ValidationError
 
 from app.settings import Settings, get_settings
