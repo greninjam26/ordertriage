@@ -21,6 +21,11 @@ public class TestcontainersConfiguration {
                 DockerImageName.parse("pgvector/pgvector:pg18").asCompatibleSubstituteFor("postgres"));
     }
 
+    @Bean
+    DynamicPropertyRegistrar testAiPassword() {
+        return registry -> registry.add("AI_DB_PASSWORD", () -> "test");
+    }
+
     // A new key for each test run, so tests never need the real one.
     @Bean
     DynamicPropertyRegistrar testJwtKey() throws NoSuchAlgorithmException {
