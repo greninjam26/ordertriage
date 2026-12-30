@@ -26,6 +26,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 - Sign-ins and failed sign-ins are recorded in the audit log
 - The AI service accepts the backend's login tokens and rejects invalid ones
 - Ask an AI model a question, with a timeout, retries and a checked answer format
+- Record each model call in Langfuse, with its time, tokens and any error (optional)
 
 ## Planned features
 
@@ -42,6 +43,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 | Business backend | Java 21, Spring Boot 4, Spring Security |
 | AI service       | Python, FastAPI, LangGraph              |
 | AI model         | Gemini, or Ollama on your own computer  |
+| AI tracing       | Langfuse (optional)                     |
 | Data             | PostgreSQL with pgvector                |
 | Background jobs  | RabbitMQ                                |
 | Delivery         | Docker Compose, GitHub Actions          |
@@ -128,6 +130,20 @@ LLM_BASE_URL=http://localhost:11434/v1/
 LLM_MODEL=qwen2.5:7b
 LLM_TIMEOUT_SECONDS=90
 ```
+
+</details>
+
+<details>
+<summary>Record model calls in Langfuse (optional)</summary>
+
+Without these keys, nothing is sent to Langfuse. The app also works without it.
+
+1. Create a free account and a project at [langfuse.com](https://langfuse.com).
+2. Create an API key with the **Application** permission.
+3. Paste the keys after `LANGFUSE_PUBLIC_KEY=` and `LANGFUSE_SECRET_KEY=` in `ai-python/.env`.
+4. If your project isn't in the US region, also add its address, such as `LANGFUSE_BASE_URL=https://cloud.langfuse.com` for the EU.
+
+Langfuse stores the full questions and answers, so only use made-up data.
 
 </details>
 

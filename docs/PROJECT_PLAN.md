@@ -310,16 +310,16 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 
 ## 7. Security
 
-| Risk                                  | Protection                                                                                      |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| One tenant accessing another's data   | The tenant comes from the verified login, and every query is limited to it                      |
-| The AI making unauthorized changes    | The agent has no tool that changes orders or inventory, and no database access to business data |
-| Prompt injection in questions or SOPs | Permissions are enforced by the backend, not by the prompt                                      |
-| Stolen or forged login tokens         | Short-lived tokens, signed by the backend and verified by each service                          |
-| Misuse of internal APIs               | Service credentials, plus the user's token when acting for a user                               |
-| Leaked passwords                      | Passwords are stored as BCrypt hashes                                                           |
-| Leaked keys                           | Secrets stay out of the repository, with GitHub secret scanning enabled                         |
-| Sensitive data sent to an AI provider | Only fictional sample data is used, and the model provider can be replaced                      |
+| Risk                                    | Protection                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| One tenant accessing another's data     | The tenant comes from the verified login, and every query is limited to it                      |
+| The AI making unauthorized changes      | The agent has no tool that changes orders or inventory, and no database access to business data |
+| Prompt injection in questions or SOPs   | Permissions are enforced by the backend, not by the prompt                                      |
+| Stolen or forged login tokens           | Short-lived tokens, signed by the backend and verified by each service                          |
+| Misuse of internal APIs                 | Service credentials, plus the user's token when acting for a user                               |
+| Leaked passwords                        | Passwords are stored as BCrypt hashes                                                           |
+| Leaked keys                             | Secrets stay out of the repository, with GitHub secret scanning enabled                         |
+| Sensitive data sent to outside services | Only fictional sample data is used. The model can run locally, and Langfuse is optional         |
 
 ## 8. Milestones
 
@@ -345,6 +345,7 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 
 - [x] FastAPI service with token verification
 - [x] Model access with timeouts, retries and structured output
+- [x] Model calls recorded in Langfuse
 - [ ] SOP import and search, filtered by tenant
 - [ ] Citations, and clear responses when evidence is missing
 - [ ] Order and inventory lookups through the Java API
