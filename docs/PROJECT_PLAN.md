@@ -175,6 +175,7 @@ flowchart TB
 | One shared table structure with `tenant_id`           | Supports many companies without a separate schema for each                          |
 | A single agent                                        | One agent with a few tools covers the workflow                                      |
 | pgvector for SOP search                               | Avoids running a separate vector database                                           |
+| `gemini-embedding-2` with 768 numbers per embedding   | Free, uses the same API as the chat model, and a smaller size saves space           |
 
 ### Agent tools
 
@@ -418,8 +419,7 @@ Any Should item that is not finished will be listed as future work.
 
 ## 12. Open decisions
 
-| Decision                       | Needed by                   |
-| ------------------------------ | --------------------------- |
-| Embedding model for SOP search | Before the first SOP import |
-| How long approvals stay valid  | Start of M3                 |
-| Project licence                | Before v1.0.0               |
+| Decision                      | Needed by     |
+| ----------------------------- | ------------- |
+| How long approvals stay valid | Start of M3   |
+| Project licence               | Before v1.0.0 |

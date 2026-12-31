@@ -4,7 +4,7 @@
 
 OrderTriage is a multi-tenant web app for operations teams. An AI agent investigates delayed orders using live order and inventory data and the company's procedures, then recommends a fix. A person approves every change, and the backend checks it again before carrying it out.
 
-> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service can send questions to an AI model, but it can't see orders or company procedures yet. v1.0.0 is planned for April 2027.
+> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service can send questions to an AI model and store company procedures, but its answers don't use orders or procedures yet. v1.0.0 is planned for April 2027.
 
 ## How it will work
 
@@ -26,6 +26,8 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 - Sign-ins and failed sign-ins are recorded in the audit log
 - The AI service accepts the backend's login tokens and rejects invalid ones
 - Ask an AI model a question, with a timeout, retries and a checked answer format
+- Import SOPs, shared or for one store, and store them with embeddings for search
+- The AI service has its own database user, which can't read business tables
 - Record each model call in Langfuse, with its time, tokens and any error (optional)
 
 ## Planned features
@@ -73,6 +75,14 @@ In `.env`, change `POSTGRES_PASSWORD`. Then create a key for signing login token
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 | grep -v -- '-----' | tr -d '\n'
 ```
 
+Create a password for the AI service's database user and paste it after `AI_DB_PASSWORD=`:
+
+```bash
+openssl rand -hex 24
+```
+
+The backend creates that user the first time it starts, so changing this password later doesn't change it in the database.
+
 **2. Start the database**
 
 ```bash
@@ -117,6 +127,8 @@ Work out the public key from your private key, and paste it after `JWT_PUBLIC_KE
 grep '^JWT_PRIVATE_KEY=' .env | cut -d= -f2- | base64 -d | openssl pkey -inform DER -pubout | grep -v -- '-----' | tr -d '\n'
 ```
 
+Copy the `AI_DB_PASSWORD` value from the main `.env` into `ai-python/.env`.
+
 Then create a free key in [Google AI Studio](https://aistudio.google.com/apikey) and paste it after `LLM_API_KEY=`. You don't need to turn on billing. Google may use what you send on the free tier to improve its products, so only use made-up data.
 
 <details>
@@ -130,6 +142,8 @@ LLM_BASE_URL=http://localhost:11434/v1/
 LLM_MODEL=qwen2.5:7b
 LLM_TIMEOUT_SECONDS=90
 ```
+
+This covers chat only. Importing SOPs uses a Gemini embedding model, so step 7 needs the Gemini settings.
 
 </details>
 
@@ -147,10 +161,26 @@ Langfuse stores the full questions and answers, so only use made-up data.
 
 </details>
 
-**7. Start the AI service**
+**7. Import the sample SOPs**, from the main folder. First, find each store's ID:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, name FROM business.tenants"'
+```
+
+Then import the shared SOPs and each store's own. If your IDs aren't 1 and 2, change them here:
 
 ```bash
 cd ai-python
+uv run python -m app.import_sops sample-sops/shared --shared
+uv run python -m app.import_sops sample-sops/card-store --tenant-id 1
+uv run python -m app.import_sops sample-sops/sneaker-shop --tenant-id 2
+```
+
+If you change an SOP, import its folder again. SOPs whose files were removed are archived.
+
+**8. Start the AI service**, from the `ai-python` folder
+
+```bash
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
@@ -166,7 +196,7 @@ Run each command from the main folder.
 (cd backend-java && ./mvnw test)
 ```
 
-**AI service:** the tests create their own keys and use a fake model, so they're free and don't need a settings file.
+**AI service:** Docker must be running here too. The tests create their own database and keys and use a fake model, so they're free and don't need a settings file.
 
 ```bash
 (cd ai-python && uv run pytest)
