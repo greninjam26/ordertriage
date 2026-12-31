@@ -1,3 +1,5 @@
+import json
+
 import httpx2
 import pytest
 from pydantic import BaseModel
@@ -84,4 +86,33 @@ def test_does_not_retry_a_wrong_key():
 
     with pytest.raises(ModelError):
         gateway.ask("Be helpful", "Hello?", Answer)
+    assert len(requests) == 1
+
+
+def test_embeds_texts():
+    reply = httpx2.Response(
+        200,
+        json={
+            "object": "list",
+            "model": "test",
+            "data": [
+                {"object": "embedding", "index": 0, "embedding": [0.1, 0.2]},
+                {"object": "embedding", "index": 1, "embedding": [0.3, 0.4]},
+            ],
+            "usage": {"prompt_tokens": 1, "total_tokens": 1},
+        },
+    )
+    gateway, requests = fake_gateway(reply)
+
+    assert gateway.embed(["One", "Two"]) == [[0.1, 0.2], [0.3, 0.4]]
+    assert len(requests) == 1
+    assert json.loads(requests[0].content)["dimensions"] == 768
+
+
+def test_reports_a_failed_embedding():
+    gateway, requests = fake_gateway(httpx2.Response(401))
+
+    with pytest.raises(ModelError):
+        gateway.embed(["One", "Two"])
+
     assert len(requests) == 1

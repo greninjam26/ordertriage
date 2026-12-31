@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     llm_model: str = "gemini-3.5-flash-lite"
     llm_timeout_seconds: float = 20
+    embedding_model: str = "gemini-embedding-2"
+
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "ordertriage"
+    ai_db_password: SecretStr = SecretStr("")
 
     # Optional: without these keys, nothing is sent to Langfuse.
     langfuse_public_key: str = ""
