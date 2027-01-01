@@ -1,12 +1,21 @@
 import re
 
 from psycopg import Connection
+from psycopg.rows import class_row
 from pydantic import BaseModel
+
+from app.gateway import ModelGateway
 
 
 class Sop(BaseModel):
     title: str
     sections: list[str]
+
+
+class SopSection(BaseModel):
+    id: int
+    title: str
+    content: str
 
 
 def split_sop(text: str) -> Sop:
@@ -66,3 +75,27 @@ def archive_missing_sops(
         """,
         (tenant_id, titles),
     )
+
+
+def search_sops(
+    connection: Connection,
+    gateway: ModelGateway,
+    tenant_id: int,
+    question: str,
+    limit: int = 8,
+) -> list[SopSection]:
+    # The format Gemini recommends for a search question.
+    [embedding] = gateway.embed([f"task: search result | query: {question}"])
+
+    with connection.cursor(row_factory=class_row(SopSection)) as cursor:
+        return cursor.execute(
+            """
+            SELECT c.id, d.title, c.content
+            FROM ai.document_chunks c
+            JOIN ai.knowledge_documents d ON d.id = c.document_id
+            WHERE (d.tenant_id = %s OR d.tenant_id IS NULL) AND d.status = 'ACTIVE'
+            ORDER BY c.embedding <=> %s::vector
+            LIMIT %s
+            """,
+            (tenant_id, str(embedding), limit),
+        ).fetchall()

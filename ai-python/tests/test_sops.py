@@ -1,6 +1,6 @@
 import pytest
 
-from app.sops import Sop, archive_missing_sops, save_sop, split_sop
+from app.sops import Sop, archive_missing_sops, save_sop, search_sops, split_sop
 
 EMBEDDING = [0.5] * 768
 
@@ -67,3 +67,42 @@ def test_stores_can_use_the_same_title(connection):
         (1, "Low stock", 0, "Store 1 rule"),
         (2, "Low stock", 0, "Store 2 rule"),
     ]
+
+
+# Two directions that are easy to compare: NEAR matches the question and FAR doesn't.
+NEAR = [1.0] + [0.0] * 767
+FAR = [0.0] * 767 + [1.0]
+
+
+class FakeGateway:
+    def embed(self, texts):
+        return [NEAR for _ in texts]
+
+
+def search(connection, tenant_id, limit=8):
+    sections = search_sops(connection, FakeGateway(), tenant_id, "Why?", limit)
+    return [section.title for section in sections]
+
+
+def test_finds_the_closest_sections_first(connection):
+    save_sop(connection, 1, Sop(title="Far", sections=["Text"]), [FAR])
+    save_sop(connection, 1, Sop(title="Near", sections=["Text"]), [NEAR])
+
+    assert search(connection, 1) == ["Near", "Far"]
+    assert search(connection, 1, limit=1) == ["Near"]
+
+
+def test_searches_only_the_users_store_and_shared_sops(connection):
+    save(connection, 1, "One", "Text")
+    save(connection, 2, "Two", "Text")
+    save(connection, None, "Share", "Text")
+
+    assert sorted(search(connection, 1)) == ["One", "Share"]
+    assert sorted(search(connection, 2)) == ["Share", "Two"]
+
+
+def test_ignores_archived_sops(connection):
+    save(connection, 1, "Ignore", "Text")
+    archive_missing_sops(connection, 1, [])
+
+    assert search(connection, 1) == []
