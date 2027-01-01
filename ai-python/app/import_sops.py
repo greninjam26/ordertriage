@@ -1,8 +1,7 @@
 import argparse
 from pathlib import Path
 
-import psycopg
-
+from app.database import connect
 from app.gateway import get_gateway
 from app.settings import get_settings
 from app.sops import archive_missing_sops, save_sop, split_sop
@@ -22,15 +21,8 @@ def import_folder(folder: Path, tenant_id: int | None) -> int:
         for sop in sops
     ]
 
-    settings = get_settings()
     # Saves everything when the block ends, or nothing if there is an error.
-    with psycopg.connect(
-        host=settings.db_host,
-        port=settings.db_port,
-        dbname=settings.db_name,
-        user="ordertriage_ai",
-        password=settings.ai_db_password.get_secret_value(),
-    ) as connection:
+    with connect(get_settings()) as connection:
         for sop, sop_embeddings in zip(sops, embeddings, strict=True):
             save_sop(connection, tenant_id, sop, sop_embeddings)
         archive_missing_sops(connection, tenant_id, [sop.title for sop in sops])
