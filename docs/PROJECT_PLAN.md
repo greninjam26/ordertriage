@@ -347,8 +347,8 @@ The project uses two fictional companies: a trading card store and a sneaker sho
 - [x] FastAPI service with token verification
 - [x] Model access with timeouts, retries and structured output
 - [x] Model calls recorded in Langfuse
-- [ ] SOP import and search, filtered by tenant
-- [ ] Citations, and clear responses when evidence is missing
+- [x] SOP import and search, filtered by tenant
+- [x] Citations, and clear responses when evidence is missing
 - [ ] Order and inventory lookups through the Java API
 - [ ] First version of the AI test set, with 20 questions
 

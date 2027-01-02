@@ -4,7 +4,7 @@
 
 OrderTriage is a multi-tenant web app for operations teams. An AI agent investigates delayed orders using live order and inventory data and the company's procedures, then recommends a fix. A person approves every change, and the backend checks it again before carrying it out.
 
-> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service can send questions to an AI model and store company procedures, but its answers don't use orders or procedures yet. v1.0.0 is planned for April 2027.
+> **Status:** In development. The Java backend works, with login, orders, inventory and an audit log. The Python AI service answers questions from company procedures and cites them, but it can't look up orders or stock yet. v1.0.0 is planned for April 2027.
 
 ## How it will work
 
@@ -25,14 +25,16 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 - Only admins can see their store's users and audit log
 - Sign-ins and failed sign-ins are recorded in the audit log
 - The AI service accepts the backend's login tokens and rejects invalid ones
-- Ask an AI model a question, with a timeout, retries and a checked answer format
-- Import SOPs, shared or for one store, and store them with embeddings for search
+- Ask the AI service a question and get an answer based on SOPs, with its sources
+- It says so when no SOP covers the question, and points out SOPs that conflict
+- Import SOPs, shared or for one store, and search them by meaning
+- Model calls have a timeout, retries and a checked answer format
 - The AI service has its own database user, which can't read business tables
 - Record each model call in Langfuse, with its time, tokens and any error (optional)
 
 ## Planned features
 
-- AI answers based on live data, with cited SOPs
+- AI answers that also use live order and stock data
 - Human approval for every change to business data
 - Fixes that take effect only once, even if executed twice
 - An audit log of business changes
@@ -44,7 +46,7 @@ OrderTriage is a multi-tenant web app for operations teams. An AI agent investig
 | Frontend         | React, TypeScript, Vite, Tailwind CSS   |
 | Business backend | Java 21, Spring Boot 4, Spring Security |
 | AI service       | Python, FastAPI, LangGraph              |
-| AI model         | Gemini, or Ollama on your own computer  |
+| AI model         | Gemini                                  |
 | AI tracing       | Langfuse (optional)                     |
 | Data             | PostgreSQL with pgvector                |
 | Background jobs  | RabbitMQ                                |
@@ -132,22 +134,6 @@ Copy the `AI_DB_PASSWORD` value from the main `.env` into `ai-python/.env`.
 Then create a free key in [Google AI Studio](https://aistudio.google.com/apikey) and paste it after `LLM_API_KEY=`. You don't need to turn on billing. Google may use what you send on the free tier to improve its products, so only use made-up data.
 
 <details>
-<summary>Use a local Ollama model instead</summary>
-
-This needs no key and works offline. Install [Ollama](https://ollama.com), run `ollama pull qwen2.5:7b`, and use these settings in `ai-python/.env`:
-
-```text
-LLM_API_KEY=ollama
-LLM_BASE_URL=http://localhost:11434/v1/
-LLM_MODEL=qwen2.5:7b
-LLM_TIMEOUT_SECONDS=90
-```
-
-This covers chat only. Importing SOPs uses a Gemini embedding model, so step 7 needs the Gemini settings.
-
-</details>
-
-<details>
 <summary>Record model calls in Langfuse (optional)</summary>
 
 Without these keys, nothing is sent to Langfuse. The app also works without it.
@@ -157,7 +143,7 @@ Without these keys, nothing is sent to Langfuse. The app also works without it.
 3. Paste the keys after `LANGFUSE_PUBLIC_KEY=` and `LANGFUSE_SECRET_KEY=` in `ai-python/.env`.
 4. If your project isn't in the US region, also add its address, such as `LANGFUSE_BASE_URL=https://cloud.langfuse.com` for the EU.
 
-Langfuse stores the full questions and answers, so only use made-up data.
+Langfuse stores the full questions, SOP text and answers, so only use made-up data.
 
 </details>
 
@@ -184,7 +170,15 @@ If you change an SOP, import its folder again. SOPs whose files were removed are
 uv run uvicorn app.main:app --reload --port 8000
 ```
 
-Open <http://localhost:8000/docs>, paste the token from step 5 into **Authorize** and ask something with `POST /ai/chat`. `GET /ai/me` shows who is signed in.
+Open <http://localhost:8000/docs>, paste the token from step 5 into **Authorize** and ask these with `POST /ai/chat`:
+
+| Sign in as | Question                                                                       | What to expect                                           |
+| ---------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| Omar       | `A paid order is 3 days old and we don't have enough stock. What should I do?` | Explains that two SOPs conflict, and cites both          |
+| Omar       | `The customer wants a different size for each foot. What should I do?`          | Says that no SOP covers it                               |
+| Olivia     | `The Toronto warehouse is closed. Can we ship from somewhere else?`            | Says that no SOP covers it, as only Omar's store has one |
+
+The wording changes each time. `GET /ai/me` shows who is signed in.
 
 ## Run the tests
 
